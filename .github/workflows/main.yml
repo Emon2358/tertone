@@ -1,0 +1,71 @@
+name: Generate Dangerous Single-Track Tone
+
+# 手動トリガー（ワークフロー画面からパラメータ指定で実行可能）
+on:
+  workflow_dispatch:
+    inputs:
+      carrier:
+        description: 'Carrier frequency in Hz (base tone)'
+        required: false
+        default: '55.0'
+      duration:
+        description: 'Duration in seconds'
+        required: false
+        default: '12.0'
+      target_peak:
+        description: 'Target peak amplitude (0.0-1.0, e.g. 0.18 ~ -15dBFS)'
+        required: false
+        default: '0.18'
+      out_filename:
+        description: 'Output filename (.wav)'
+        required: false
+        default: 'dangerous_fm_supercharged.wav'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Upgrade pip & Install dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install numpy scipy
+
+      - name: Show chosen inputs
+        run: |
+          echo "carrier=${{ github.event.inputs.carrier }}"
+          echo "duration=${{ github.event.inputs.duration }}"
+          echo "target_peak=${{ github.event.inputs.target_peak }}"
+          echo "out_filename=${{ github.event.inputs.out_filename }}"
+
+      - name: Create artifacts dir
+        run: mkdir -p artifacts
+
+      - name: Generate dangerous tone WAV
+        env:
+          CARRIER: ${{ github.event.inputs.carrier }}
+          DURATION: ${{ github.event.inputs.duration }}
+          TARGET_PEAK: ${{ github.event.inputs.target_peak }}
+          OUT_FILENAME: ${{ github.event.inputs.out_filename }}
+        run: |
+          python3 tools/generate_dangerous_tone.py \
+            --carrier "$CARRIER" \
+            --duration "$DURATION" \
+            --target_peak "$TARGET_PEAK" \
+            --out "artifacts/$OUT_FILENAME"
+
+      - name: List artifacts directory
+        run: ls -l artifacts || true
+
+      - name: Upload artifact (WAV)
+        uses: actions/upload-artifact@v4
+        with:
+          name: dangerous-tone-wav
+          path: artifacts/
